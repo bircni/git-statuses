@@ -760,3 +760,59 @@ fn test_non_clean_filter_removing_everything_prints_no_repositories() {
         "a fully filtered scan must print no table, got:\n{rendered}"
     );
 }
+
+fn repo_with_stashes(name: &str, status: Status, stash_count: usize) -> RepoInfo {
+    RepoInfo {
+        stash_count,
+        ..repo_named(name, status)
+    }
+}
+
+/// `--stashed` alone keeps only repositories that have stashes, whatever their status.
+#[test]
+fn test_stashed_filter_keeps_only_repositories_with_stashes() {
+    let repos = vec![
+        repo_with_stashes("clean", Status::Clean, 0),
+        repo_with_stashes("clean-stashed", Status::Clean, 1),
+        repo_with_stashes("dirty", Status::Dirty(1), 0),
+        repo_with_stashes("dirty-stashed", Status::Dirty(1), 2),
+    ];
+    let args = Args {
+        dir: ".".into(),
+        depth: 1,
+        stashed: true,
+        ..Default::default()
+    };
+
+    let names: Vec<String> = args
+        .filter_repos(&repos)
+        .iter()
+        .map(|r| r.name.clone())
+        .collect();
+    assert_eq!(names, ["clean-stashed", "dirty-stashed"]);
+}
+
+/// `--non-clean --stashed` shows the union: non-clean repositories plus clean ones with stashes.
+#[test]
+fn test_non_clean_and_stashed_filters_combine_as_union() {
+    let repos = vec![
+        repo_with_stashes("clean", Status::Clean, 0),
+        repo_with_stashes("clean-stashed", Status::Clean, 1),
+        repo_with_stashes("dirty", Status::Dirty(1), 0),
+        repo_with_stashes("dirty-stashed", Status::Dirty(1), 2),
+    ];
+    let args = Args {
+        dir: ".".into(),
+        depth: 1,
+        non_clean: true,
+        stashed: true,
+        ..Default::default()
+    };
+
+    let names: Vec<String> = args
+        .filter_repos(&repos)
+        .iter()
+        .map(|r| r.name.clone())
+        .collect();
+    assert_eq!(names, ["clean-stashed", "dirty", "dirty-stashed"]);
+}
