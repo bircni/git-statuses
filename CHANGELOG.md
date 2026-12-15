@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
+## [1.1.0](https://github.com/bircni/git-statuses/compare/1.0.0..1.1.0) - 2026-12-15
+
+### Features
+
+- **(cli)** add --stashed filter to show repositories with stashes ([#63](https://github.com/bircni/git-statuses/issues/63)) - ([e417fcc](https://github.com/bircni/git-statuses/commit/e417fccccd18027acc6a1a758dbdeec6f6e24a52)) - bircni
+
 ## [1.0.0](https://github.com/bircni/git-statuses/compare/0.8.2..1.0.0) - 2026-10-18
 
 ### Bug Fixes
