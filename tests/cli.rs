@@ -4,45 +4,39 @@
 //! output lands on, and what the exit code is - and which an in-process test driving
 //! `run` with a buffer cannot observe.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "Test setup: a failure here is a broken test, and the panic message is the report. \
-              clippy.toml allows this inside `#[test]` functions but not in their helpers."
-)]
-
 use std::{fs, process::Command};
 
+use anyhow::Result;
 use tempfile::TempDir;
 
 /// Path to the binary built for this test run.
 const BIN: &str = env!("CARGO_BIN_EXE_git-statuses");
 
 /// Builds a scan directory holding one readable repository and one that cannot be opened.
-fn fixture() -> TempDir {
-    let temp = TempDir::new().unwrap();
+fn fixture() -> Result<TempDir> {
+    let temp = TempDir::new()?;
 
     let healthy = temp.path().join("healthy");
-    fs::create_dir_all(&healthy).unwrap();
-    let repo = git2::Repository::init(&healthy).unwrap();
-    let mut config = repo.config().unwrap();
-    config.set_str("user.name", "Test User").unwrap();
-    config.set_str("user.email", "test@example.com").unwrap();
-    fs::write(healthy.join("file.txt"), "content").unwrap();
-    let mut index = repo.index().unwrap();
-    index.add_path(std::path::Path::new("file.txt")).unwrap();
-    index.write().unwrap();
-    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
-    let sig = repo.signature().unwrap();
-    repo.commit(Some("HEAD"), &sig, &sig, "initial", &tree, &[])
-        .unwrap();
+    fs::create_dir_all(&healthy)?;
+    let repo = git2::Repository::init(&healthy)?;
+    let mut config = repo.config()?;
+    config.set_str("user.name", "Test User")?;
+    config.set_str("user.email", "test@example.com")?;
+    fs::write(healthy.join("file.txt"), "content")?;
+    let mut index = repo.index()?;
+    index.add_path(std::path::Path::new("file.txt"))?;
+    index.write()?;
+    let tree = repo.find_tree(index.write_tree()?)?;
+    let sig = repo.signature()?;
+    repo.commit(Some("HEAD"), &sig, &sig, "initial", &tree, &[])?;
 
     // A `.git` file pointing nowhere: the directory looks like a repository but cannot be
     // opened, which makes the binary log a diagnostic while scanning.
     let broken = temp.path().join("broken");
-    fs::create_dir_all(&broken).unwrap();
-    fs::write(broken.join(".git"), "gitdir: /nowhere").unwrap();
+    fs::create_dir_all(&broken)?;
+    fs::write(broken.join(".git"), "gitdir: /nowhere")?;
 
-    temp
+    Ok(temp)
 }
 
 /// Diagnostics must not share stdout with the report.
@@ -52,7 +46,7 @@ fn fixture() -> TempDir {
 /// nothing downstream could parse it.
 #[test]
 fn json_output_is_the_only_thing_on_stdout() {
-    let temp = fixture();
+    let temp = fixture().unwrap();
     let output = Command::new(BIN)
         .args(["--json", "--depth", "2"])
         .arg(temp.path())
@@ -77,7 +71,7 @@ fn json_output_is_the_only_thing_on_stdout() {
 /// The table is a report too and must not be interleaved with diagnostics.
 #[test]
 fn table_output_is_the_only_thing_on_stdout() {
-    let temp = fixture();
+    let temp = fixture().unwrap();
     let output = Command::new(BIN)
         .args(["--depth", "2"])
         .arg(temp.path())
@@ -102,7 +96,7 @@ fn table_output_is_the_only_thing_on_stdout() {
 /// A repository that cannot be processed makes the run fail, so scripts can notice.
 #[test]
 fn unreadable_repositories_make_the_process_exit_non_zero() {
-    let temp = fixture();
+    let temp = fixture().unwrap();
     let output = Command::new(BIN)
         .args(["--depth", "2"])
         .arg(temp.path())

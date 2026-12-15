@@ -50,6 +50,9 @@ Options:
   -n, --non-clean
           Only show non clean repositories
 
+  -S, --stashed
+          Only show repositories with stashes. Combined with `--non-clean`, repositories matching either filter are shown
+
       --json
           Output in JSON format
 

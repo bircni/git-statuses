@@ -76,6 +76,7 @@ fn test_cli_default_args() {
     assert!(args.completions.is_none());
     assert!(!args.path);
     assert!(!args.non_clean);
+    assert!(!args.stashed);
 }
 
 #[test]
@@ -197,4 +198,14 @@ fn test_cli_path_variations() {
     // Test absolute path
     let args = Args::parse_from(["git-statuses", "/absolute/path"]);
     assert_eq!(args.dir, Path::new("/absolute/path"));
+}
+
+#[test]
+fn test_cli_stashed_flag() {
+    let args = Args::parse_from(["git-statuses", "--stashed"]);
+    assert!(args.stashed);
+
+    let args = Args::parse_from(["git-statuses", "-n", "-S"]);
+    assert!(args.non_clean);
+    assert!(args.stashed);
 }

@@ -55,30 +55,37 @@ pub struct Args {
     /// Only show non clean repositories
     #[arg(short = 'n', long)]
     pub non_clean: bool,
+    /// Only show repositories with stashes.
+    /// Combined with `--non-clean`, repositories matching either filter are shown.
+    #[arg(short = 'S', long)]
+    pub stashed: bool,
     /// Output in JSON format
     #[arg(long)]
     pub json: bool,
 }
 
 impl Args {
-    /// Applies the output filters (currently only `--non-clean`) to a scan result.
+    /// Applies the output filters (`--non-clean`, `--stashed`) to a scan result.
     ///
     /// Every output format has to go through this, otherwise the formats disagree about
-    /// which repositories the user asked to see.
+    /// which repositories the user asked to see. When several filters are active, a
+    /// repository is shown if it matches any of them.
     ///
     /// # Returns
     /// The repositories to display. Borrows the input when no filter is active.
     pub fn filter_repos<'a>(&self, repos: &'a [RepoInfo]) -> Cow<'a, [RepoInfo]> {
-        if self.non_clean {
-            Cow::Owned(
-                repos
-                    .iter()
-                    .filter(|r| r.status != Status::Clean)
-                    .cloned()
-                    .collect(),
-            )
-        } else {
-            Cow::Borrowed(repos)
+        if !self.non_clean && !self.stashed {
+            return Cow::Borrowed(repos);
         }
+        Cow::Owned(
+            repos
+                .iter()
+                .filter(|r| {
+                    (self.non_clean && r.status != Status::Clean)
+                        || (self.stashed && r.stash_count > 0)
+                })
+                .cloned()
+                .collect(),
+        )
     }
 }
